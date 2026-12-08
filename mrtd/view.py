@@ -6,6 +6,7 @@ import numpy as np
 from PIL import Image
 import plotly.graph_objects as go
 from .model import Motion
+from .noise import noise_offsets
 
 CYAN = "#42e4de"
 PANEL = "#0d1929"
@@ -59,7 +60,7 @@ def schematic(c, angle=0., selected=1, illuminated=False, outside=25):
     return fig
 
 
-def thermal_image(c, plate, delta_k, visible=True, seed=316):
+def thermal_image(c, plate, delta_k, visible=True, seed=316, noise_frame=0):
     n = 384
     yy, xx = np.mgrid[:n,:n]
     xmm = (xx-n/2)*76.2/n
@@ -73,11 +74,26 @@ def thermal_image(c, plate, delta_k, visible=True, seed=316):
         for x0,y0,x1,y1 in target_rectangles(c,plate):
             mask |= (xmm>=x0)&(xmm<x1)&(ymm>=y0)&(ymm<y1)
         image[mask] += .5*np.tanh(delta_k/c["display_contrast_scale_k"])
-        image += np.random.default_rng(seed).uniform(-1,1,(n,n))*c["display_noise_pct"]/100
+        image += noise_offsets(seed,noise_frame,c["display_noise_pct"],n)
     else:
         image[:] = .06
     image[~aperture] = .05
     return Image.fromarray((np.clip(image,0,1)*255).astype("uint8"))
+
+
+def shutter_panel_html(c, plate, delta_k, *, state="ready", seed=316, noise_frame=0):
+    """Only the currently exposed image reaches the observer DOM; no wheel payload."""
+    status={"preparing":"Wheel turning", "open":"Shutter open", "closed":"Shutter closed",
+            "ready":"Shutter closed · ready", "complete":"Session complete"}[state]
+    color=CYAN if state=="open" else "#f6ad63"
+    if state=="open":
+        buffer=BytesIO()
+        thermal_image(c,plate,delta_k,True,seed,noise_frame).save(buffer,format="PNG")
+        content='<img alt="Exposed thermal target" src="data:image/png;base64,'+base64.b64encode(buffer.getvalue()).decode('ascii')+'" style="width:100%;display:block">'
+    else:
+        # Closed means fully opaque, including zero-contrast/noise backgrounds and all target shapes.
+        content='<div aria-label="Opaque shutter" style="aspect-ratio:1;background:linear-gradient(90deg,#24354a 49.6%,#09111d 49.6%,#09111d 50.4%,#24354a 50.4%);display:grid;place-items:center"><span style="color:#c3d0df;font-size:1.3rem;letter-spacing:.12em">SHUTTER CLOSED</span></div>'
+    return '<div role="region" aria-label="Observer aperture" style="width:100%;max-width:min(480px,calc(100dvh - 300px));margin:0 auto;border:2px solid '+color+';border-radius:14px;overflow:hidden;background:#0d1929"><div role="status" style="text-align:center;color:'+color+';font-size:1.15rem;padding:12px">'+status+'</div>'+content+'</div>'
 
 
 def animation_html(c, record):

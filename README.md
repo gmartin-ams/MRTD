@@ -28,3 +28,13 @@ Read [MODEL.md](MODEL.md) for equations, field definitions and comparison limits
 For Streamlit Community Cloud, select this repository, the desired branch, and `app.py`; dependency installation uses `requirements.txt`. No credentials or external services are needed at runtime. Data remains session-local.
 
 The `examples/` directory includes 256 seeded synthetic trials, parameters, statistical summary and an empty threshold template. Regenerate with `python -m examples.generate` from the repository root.
+
+## Live and synthetic observer sessions
+
+In Rig control, set **Blackbody temperature (°C)** and **Thermal image noise (%)**, choose the response mode, then run a presentation or randomized sequence. Startup defaults match ATLAS-TOD: 35 °C blackbody, 20 °C background and 1% display noise. The signed contrast is calculated from the two temperatures; the Monte Carlo workspace also accepts absolute blackbody setpoints.
+
+**Live operator** starts an aperture-only observer screen. It hides the wheel, slot numbers, timing metrics, sidebar controls, logs and results during the session. The opaque shutter shows a generic **Wheel turning** cue throughout a common closed preparation interval, including repeated slots. This is a visual stand-in for an auditory cue, not actual audio or exact motor telemetry. Answer Resolved or Unresolved after the shutter opens. At completion, use **Return to operator setup** to inspect and export the records.
+
+**Synthetic observer** retains the full animated wheel and dedicated target display. Both display modes use the same contrast mapping and seeded ATLAS-style 36×32 noise tile with a nominal 12 Hz refresh. Rendering can skip frames. The synthetic response curve remains independent of this display-only noise, as in ATLAS; it is not an image-reading observer model.
+
+For matched-condition comparison, use the same blackbody/background temperatures, noise strength, exposure duration, UUT optics and observer conditions. A fixed-setpoint run produces visibility reports; an MRTD curve requires separate positive and negative threshold estimates at each spatial frequency. The threshold workspace contains a short procedure and the SBIR methods reference. Live records identify additional closed-shutter waiting as `blind_hold_s`; account for this hold before interpreting timing differences against ATLAS.

@@ -4,6 +4,8 @@ collimator_focal_length_mm = 2540.0
 # User-proposed tactical-imager scenario; verify actual UUT Nyquist before interpretation.
 sensor_nyquist_cyc_mrad = 4.25
 background_temp_c = 20.0
+# Same absolute-temperature starting setpoint as ATLAS-TOD.
+blackbody_temp_c = 35.0
 wheel_speed_deg_s = 60.0
 wheel_accel_deg_s2 = 120.0
 settle_s = 0.10

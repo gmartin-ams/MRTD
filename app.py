@@ -11,9 +11,10 @@ import plotly.express as px
 import streamlit as st
 import streamlit.components.v1 as components
 
-from mrtd.model import Simulator, active_slots, batch, config_id, frequency, load_config, validate
+from mrtd.model import Simulator, active_slots, batch, config_id, contrast_from_temperature, frequency, live_preparation_window, load_config, validate
 from mrtd.analysis import THRESHOLD_COLUMNS, import_atlas, import_thresholds, pair_thresholds, sequence_stats, timing_summary
-from mrtd.view import animation_html, schematic, thermal_image
+from mrtd.view import animation_html, schematic, shutter_panel_html, thermal_image
+from mrtd.noise import NOISE_RATE_HZ
 
 ROOT = Path(__file__).resolve().parent
 st.set_page_config(page_title="MRTD | Digital Engineering Simulator", page_icon="▥", layout="wide")
@@ -39,8 +40,13 @@ if "config" not in ss or "target_type" not in ss.config["slots"][0]:
     ss.batch_meta = None
     ss.generation = 0
 c = ss.config
+c.setdefault("blackbody_temp_c",35.)
 ss.setdefault("threshold_profiles",{})
 ss.setdefault("auto_in_progress",False)
+ss.setdefault("live_observer_screen",False)
+ss.setdefault("live_profiles",{})
+if ss.live_observer_screen:
+    st.markdown('<style>[data-testid="stSidebar"],[data-testid="stSidebarCollapsedControl"], [data-testid="collapsedControl"]{display:none!important}</style>',unsafe_allow_html=True)
 
 
 def title(heading, subtitle):
@@ -54,6 +60,7 @@ def download(label, df, name):
 
 def snapshot(records, seed):
     return dict(data_source="synthetic", seed=seed, trials=len(records), config_id=config_id(c), parameters=c,
+                trial_profiles=ss.live_profiles,
                 atlas_reference_commit="3ff0be1673acc9b4b21f873eabc1ed5c00579246")
 
 
@@ -72,9 +79,24 @@ def add_events(record):
 
 
 def begin(slot, contrast, present=True, observer="None"):
-    record = ss.sim.cycle(int(slot), float(contrast), present, observer == "Synthetic observer")
+    run_config=deepcopy(c)
+    run_config["blackbody_temp_c"]=float(ss.get("run_temperature",c["blackbody_temp_c"]))
+    run_config["display_noise_pct"]=float(ss.get("run_noise",c["display_noise_pct"]))
+    validate(run_config)
+    ss.sim.c=run_config
+    ss.sim.profile_id=config_id(run_config)
+    preparation=None
+    if observer=="Live operator" and present:
+        preparation=live_preparation_window(run_config,contrast,ss.sim.delta_k)
+        if ss.auto_in_progress:
+            if ss.get("live_prepare_window") is None:
+                ss.live_prepare_window=preparation
+            preparation=ss.live_prepare_window
+        ss.live_observer_screen=True
+    record = ss.sim.cycle(int(slot), float(contrast), present, observer == "Synthetic observer",preparation_window_s=preparation)
     record["response_source"] = observer
-    ss.active = dict(record=record, wall_start=monotonic(), answered=False)
+    ss.active = dict(record=record, config=run_config, wall_start=monotonic(), answered=False)
+    ss.live_profiles[config_id(run_config)]=deepcopy(run_config)
     ss.generation += 1
     add_events(record)
 
@@ -90,13 +112,19 @@ with st.sidebar:
 
 
 if page == "Rig control":
-    title("Mechanism control", "Twelve-position target wheel with fixed aperture and manually clocked four-bar plates.")
+    if ss.live_observer_screen:
+        st.caption("Observer session · report whether all four bars are resolvable")
+    else:
+        title("Mechanism control", "Twelve-position target wheel with fixed aperture and manually clocked four-bar plates.")
     with st.sidebar:
         st.subheader("Run controls")
         busy = ss.active is not None or bool(ss.queue)
         mode = st.radio("Operating mode", ["Single cycle", "Manual control", "Automatic randomized"], disabled=busy)
         slot = st.selectbox("Target slot", list(range(1,13)), format_func=slot_name, disabled=busy)
-        contrast = st.number_input("Target-to-background ΔT (K)", value=0.2, min_value=-50., max_value=50., step=.01, format="%.3f", disabled=busy)
+        temperature = st.number_input("Blackbody temperature (°C)", value=float(c["blackbody_temp_c"]), min_value=-273.14, step=.1, format="%.3f", disabled=busy,key="run_temperature")
+        contrast=contrast_from_temperature(c,temperature)
+        st.caption(f"Background {c['background_temp_c']:.3f} °C · ΔT {contrast:+.3f} K")
+        noise = st.slider("Thermal image noise (%)",0.,5.,float(c["display_noise_pct"]),step=.1,disabled=busy,key="run_noise")
         observer = st.selectbox("Response mode", ["None", "Live operator", "Synthetic observer"], disabled=busy or mode == "Manual control")
         count = st.number_input("Presentations", min_value=1, max_value=10000, value=10, disabled=busy or mode != "Automatic randomized")
         seed_mode = st.radio("Sequence seed", ["Fixed", "Random"], horizontal=True, disabled=busy)
@@ -118,6 +146,7 @@ if page == "Rig control":
                 ss.run_requested = int(count)
                 ss.run_record_start = len(ss.live_records)
                 ss.auto_in_progress = True
+                ss.live_prepare_window = None
                 ss.pop("run_results",None)
                 begin(*ss.queue.pop(0))
             else:
@@ -133,10 +162,10 @@ if page == "Rig control":
             for key in ["run_start","run_seed","run_requested","run_record_start","run_results"]:
                 ss.pop(key, None)
             st.rerun()
-    if not ss.sim.homed:
+    if not ss.sim.homed and not ss.live_observer_screen:
         st.caption("Home the wheel to enable single and manual indexing. Automatic sequences home before starting.")
 
-    @st.fragment(run_every=.25 if ss.active is not None else None)
+    @st.fragment(run_every=1/NOISE_RATE_HZ if ss.active is not None else None)
     def rig_view():
         active = ss.active
         record = active["record"] if active else None
@@ -163,30 +192,18 @@ if page == "Rig control":
                                           model_s=ss.sim.clock,seed=ss.run_seed,requested=ss.run_requested)
                     ss.auto_in_progress = False
                 st.rerun()
-        a,b,d,e = st.columns(4)
-        a.metric("Wheel position", f"{record['slot']:02d}" if record else "Home / idle")
-        b.metric("Index + settle", f"{record['indexing_s']:.2f} s" if record else "—")
-        d.metric("Presentation", f"{record['presentation_s']:.2f} s" if record else "—")
-        e.metric("Queued", len(ss.queue))
-        left,right = st.columns([1.8,1])
         opening = record["open_s"]-record["start_s"] if record else 0.
         visible = bool(record and record["presented"] and opening <= elapsed < opening+record["presentation_s"])
-        with left:
-            if active:
-                components.html(animation_html(c, record), height=440)
-            else:
-                selected = int(round((-ss.sim.angle % 360)/30)) % 12 + 1
-                st.plotly_chart(schematic(c,ss.sim.angle,selected,False,outside),width="stretch")
-            st.caption("Carrier pitch circle is schematic. Indexing uses 30° slot spacing; each installed plate retains its clocking.")
-        with right:
-            st.subheader("Observer aperture")
-            p = c["slots"][record["slot"]-1] if record else c["slots"][0]
-            st.image(thermal_image(c,p,record["delta_k"] if record else 0.,visible,ss.generation),width="stretch")
-            st.caption("Illustrative thermal image; no calibrated sensor MTF, NETD, or angular display scale.")
+        display_config=active.get("config",c) if active else c
+        p=display_config["slots"][record["slot"]-1] if record else c["slots"][0]
+        noise_seed=record["display_noise_seed"] if record else 316
+        noise_frame=max(0,int((elapsed-opening)*NOISE_RATE_HZ))
+
+        def responses():
             if is_live and not active["answered"]:
-                st.write("Can you resolve all four bars?")
-                for answer in [True,False]:
-                    if st.button("Resolved" if answer else "Unresolved",disabled=elapsed<opening,key=f"answer-{answer}"):
+                st.caption("Resolve all four bars. You may answer after shutter closure until the response window ends.")
+                for answer,column in zip([True,False],st.columns(2)):
+                    if column.button("Resolved" if answer else "Unresolved",disabled=elapsed<opening,key=f"answer-{answer}",width="stretch"):
                         latency = monotonic()-active["wall_start"]-opening
                         if latency <= c["response_timeout_s"]:
                             record.update(resolved=answer,response_status="answered",response_time_s=latency,
@@ -194,8 +211,44 @@ if page == "Rig control":
                         else:
                             record.update(resolved=None,response_status="timed out",response_time_s=None)
                         active["answered"] = True
-                        st.rerun(scope="fragment")
-            elif record and record["target_type"] != "Four-bar":
+                        st.rerun()
+            elif is_live and active["answered"]:
+                st.caption("Response recorded.")
+
+        live_view=ss.live_observer_screen or (not active and observer=="Live operator" and not ss.live_records)
+        if live_view:
+            state="open" if visible else "preparing" if active and elapsed<opening else "closed" if active else "complete" if ss.live_observer_screen else "ready"
+            st.markdown(shutter_panel_html(display_config,p,record["delta_k"] if record else 0.,state=state,seed=noise_seed,noise_frame=noise_frame),unsafe_allow_html=True)
+            responses()
+            if active and st.button("Stop after this presentation",key="observer-stop"):
+                ss.queue=[]
+                st.rerun()
+            if ss.live_observer_screen and not active and st.button("Return to operator setup"):
+                ss.live_observer_screen=False
+                st.rerun()
+            # No slot/timing/log/parameter payload is rendered in the live observer screen.
+            return
+
+        a,b,d,e = st.columns(4)
+        a.metric("Wheel position", f"{record['slot']:02d}" if record else "Home / idle")
+        b.metric("Index + settle", f"{record['indexing_s']:.2f} s" if record else "—")
+        d.metric("Presentation", f"{record['presentation_s']:.2f} s" if record else "—")
+        e.metric("Queued", len(ss.queue))
+        left,right = st.columns([1.8,1])
+        with left:
+            if active:
+                components.html(animation_html(display_config, record), height=440)
+            else:
+                selected = int(round((-ss.sim.angle % 360)/30)) % 12 + 1
+                st.plotly_chart(schematic(c,ss.sim.angle,selected,False,outside),width="stretch")
+            st.caption("Carrier pitch circle is schematic. Indexing uses 30° slot spacing; each installed plate retains its clocking.")
+        with right:
+            st.subheader("Observer aperture")
+            state="open" if visible else "preparing" if active and elapsed<opening else "closed" if active else "ready"
+            st.markdown(shutter_panel_html(display_config,p,record["delta_k"] if record else 0.,state=state,seed=noise_seed,noise_frame=noise_frame),unsafe_allow_html=True)
+            st.caption("Illustrative thermal image; noise uses the ATLAS 36×32 tile and 12 Hz clock. Synthetic scoring is independent of display grain.")
+            responses()
+            if record and record["target_type"] != "Four-bar":
                 st.caption("Setup target: displayed but excluded from MRTD observer scoring. NUC, NETD, and SiTF measurement algorithms are outside this simulator.")
             elif record and record["response_source"] == "Synthetic observer":
                 st.caption("Synthetic result is revealed when the presentation finishes.")
@@ -228,6 +281,9 @@ if page == "Rig control":
 elif page == "MRTD thresholds":
     title("MRTD thresholds", "Record the contrast at which all four bars become resolvable, separately for each polarity.")
     st.info("Screen demonstration records describe this illustration. Use external bench entry or CSV import for measured instrument thresholds.")
+    with st.expander("How to run the comparison"):
+        st.markdown("1. Match ATLAS blackbody setpoints, background temperature, noise strength, exposure duration and observer conditions. Use **Rig control → Automatic randomized → Live operator** for the aperture-only observer screen.\n2. At each fixed setpoint, collect resolved/unresolved reports across randomized four-bar plates. Use the same settings with **Synthetic observer** to inspect the mechanism and obtain illustrative modeled responses.\n3. A fixed-temperature batch is a matched-condition visibility test. To form an MRTD curve, separately find the lowest resolvable positive and negative contrast at each plate frequency; retain observer/run/repeat IDs and record both thresholds below.\n4. Pair the signed thresholds and repeat across frequencies and observers. Keep display demonstrations separate from measured bench data.")
+        st.markdown("[SBIR manual and slew MRTD methods](https://sbir.com/PDFs/SPIE-Std-Products-Publications/An%20alternate%20method%20for%20performing%20MRTD%20measurements.pdf)")
     col1,col2 = st.columns([1,1.4])
     with col1:
         slot = st.selectbox("Four-bar plate",[s["slot"] for s in active_slots(c)],format_func=slot_name)
@@ -252,6 +308,7 @@ elif page == "MRTD thresholds":
                 st.error(str(exc))
     with col2:
         st.image(thermal_image(c,plate,dt,True),width=380)
+        st.caption(f"Blackbody {c['background_temp_c']+dt:.4f} °C · background {c['background_temp_c']:.3f} °C · display noise {c['display_noise_pct']:.1f}%")
         st.metric("Spatial frequency",f"{frequency(plate['width_in'],c['collimator_focal_length_mm']):.4f} cycles/mrad")
         st.caption(f"{frequency(plate['width_in'],c['collimator_focal_length_mm'])/c['sensor_nyquist_cyc_mrad']:.3f} × assumed UUT Nyquist ({c['sensor_nyquist_cyc_mrad']:.2f} cycles/mrad). Orientation describes bar direction; clocking is manual.")
     upload = st.file_uploader("Import threshold records",type="csv")
@@ -291,14 +348,18 @@ elif page == "Monte Carlo":
         a,b,d = st.columns(3)
         count = a.number_input("Trial count",1,100000,1000)
         seed = b.number_input("Batch seed",0,4294967295,316)
-        levels = d.text_input("Signed contrasts (K), comma-separated","0.05, 0.1, 0.2, -0.1")
+        levels = d.text_input("Blackbody setpoints (°C), comma-separated","35, 30, 25")
+        noise=st.slider("Batch thermal image noise (%)",0.,5.,float(c["display_noise_pct"]),step=.1)
         observer = st.checkbox("Simulate observer responses",value=True)
         run = st.form_submit_button("Run batch",type="primary")
     if run:
         try:
-            contrasts = [float(x.strip()) for x in levels.split(",")]
+            temperatures = [float(x.strip()) for x in levels.split(",")]
+            contrasts = [contrast_from_temperature(c,x) for x in temperatures]
+            run_config=deepcopy(c)
+            run_config["display_noise_pct"]=noise
             with st.spinner("Simulating"):
-                ss.batch_records,ss.batch_meta = batch(c,int(seed),int(count),contrasts,observer)
+                ss.batch_records,ss.batch_meta = batch(run_config,int(seed),int(count),contrasts,observer)
                 ss.pop("sensitivity",None)
         except (ValueError,TypeError) as exc:
             st.error(str(exc))
@@ -319,7 +380,7 @@ elif page == "Monte Carlo":
             for dt,g in df.groupby("delta_k"):
                 presented = g[g.presented]
                 answered = presented[presented.response_status == "answered"]
-                groups.append(dict(delta_k=dt,presented=len(presented),answered=len(answered),timeouts=int((presented.response_status == "timed out").sum()),
+                groups.append(dict(blackbody_temp_c=meta["parameters"]["background_temp_c"]+dt,delta_k=dt,presented=len(presented),answered=len(answered),timeouts=int((presented.response_status == "timed out").sum()),
                                    resolved_fraction_all_presented=float(presented.resolved.fillna(False).astype(bool).sum()/len(presented)) if len(presented) else None,
                                    median_answer_s=answered.response_time_s.median()))
             st.subheader("Synthetic observer")
@@ -359,7 +420,7 @@ elif page == "ATLAS comparison":
     basis = st.radio("MRTD dataset",["Latest Monte Carlo","Live session"],horizontal=True)
     rows = ss.batch_records if basis == "Latest Monte Carlo" else ss.live_records
     confirmed = st.checkbox("I confirm matching timing boundaries, exposure durations, thermal setup, and comparable protocols.")
-    st.caption("ATLAS cycle_s includes shutter travel. MRTD includes serial thermal conditioning and only includes external gate travel when enabled. Exclude homing and response wait from cycle_s in both datasets. Inspect these assumptions before confirming.")
+    st.caption("ATLAS cycle_s includes shutter travel. MRTD includes serial thermal conditioning, any live-view blind_hold_s, and external gate travel when enabled. Exclude homing and response wait from cycle_s in both datasets. Match blackbody/background temperatures, noise and exposure; inspect these assumptions before confirming.")
     if upload is not None:
         try:
             atlas = import_atlas(upload)
@@ -426,6 +487,8 @@ else:
                     edited["slots"] = table.to_dict("records")
                     validate(edited)
                     ss.config = edited
+                    ss.pop("run_temperature",None)
+                    ss.pop("run_noise",None)
                     ss.sim = Simulator(edited,316)
                     ss.live_records,ss.events = [],[]
                     ss.active,ss.queue = None,[]
@@ -439,8 +502,11 @@ else:
             if profile_upload and st.button("Restore profile and reset live rig"):
                 try:
                     restored = json.load(profile_upload)
+                    restored.setdefault("blackbody_temp_c",35.)
                     validate(restored)
                     ss.config = restored
+                    ss.pop("run_temperature",None)
+                    ss.pop("run_noise",None)
                     ss.sim = Simulator(restored,316)
                     ss.live_records,ss.events,ss.active,ss.queue = [],[],None,[]
                     for key in ["run_start","run_seed","run_requested","run_record_start","run_results"]:

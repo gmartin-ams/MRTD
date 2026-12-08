@@ -61,7 +61,7 @@ def pair_thresholds(df):
 
 def timing_summary(df):
     rows = []
-    for key in ["indexing_s", "presentation_s", "cycle_s", "trial_s", "thermal_s", "response_time_s", "main_position_error_mm"]:
+    for key in ["indexing_s", "presentation_s", "cycle_s", "trial_s", "thermal_s", "blind_hold_s", "response_time_s", "main_position_error_mm"]:
         if key in df:
             x = pd.to_numeric(df[key], errors="coerce").dropna()
             if len(x):

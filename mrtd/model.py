@@ -30,6 +30,19 @@ def active_slots(config):
     return [s for s in config["slots"] if s["target_type"] == "Four-bar"]
 
 
+def contrast_from_temperature(config, blackbody_temp_c):
+    if not isfinite(blackbody_temp_c) or blackbody_temp_c <= -273.15:
+        raise ValueError("Blackbody temperature must be finite and above absolute zero.")
+    return float(blackbody_temp_c - config["background_temp_c"])
+
+
+def live_preparation_window(config, contrast, previous_contrast=0.):
+    """Common closed interval for a fixed-temperature live run, even on repeated slots."""
+    motion = Motion(180., config["wheel_speed_deg_s"], config["wheel_accel_deg_s2"])
+    thermal = abs(contrast-previous_contrast)/config["thermal_slew_k_s"]+config["thermal_settle_s"]
+    return motion.duration + config["settle_s"] + thermal + (config["gate_open_s"] if config["gate_enabled"] else 0.)
+
+
 def validate(c):
     positive = ["collimator_focal_length_mm", "wheel_speed_deg_s", "wheel_accel_deg_s2",
                 "thermal_slew_k_s", "observer_latency_median_s", "response_timeout_s",
@@ -38,9 +51,11 @@ def validate(c):
     nonnegative = ["settle_s", "home_s", "gate_open_s", "gate_close_s", "clear_s",
                    "thermal_settle_s", "position_sigma_mm", "observer_latency_log_sigma",
                    "display_noise_pct"]
-    for k in positive + nonnegative + ["background_temp_c"]:
+    for k in positive + nonnegative + ["background_temp_c", "blackbody_temp_c"]:
         if isinstance(c[k], bool) or not isinstance(c[k], (int, float)) or not isfinite(c[k]):
             raise ValueError(f"{k} must be finite.")
+    if c["background_temp_c"] <= -273.15 or c["blackbody_temp_c"] <= -273.15:
+        raise ValueError("Temperatures must be above absolute zero.")
     for k in positive:
         if c[k] <= 0:
             raise ValueError(f"{k} must be positive.")
@@ -138,7 +153,7 @@ class Simulator:
         self.homed = True
         return self.c["home_s"]
 
-    def cycle(self, slot, delta_k, present=True, synthetic=False):
+    def cycle(self, slot, delta_k, present=True, synthetic=False, *, preparation_window_s=None):
         if not self.homed:
             raise ValueError("Home the wheel before indexing.")
         if not isinstance(slot, int) or not 1 <= slot <= 12 or not isfinite(delta_k):
@@ -157,7 +172,11 @@ class Simulator:
         open_s = c["gate_open_s"] if presented and c["gate_enabled"] else 0.
         close_s = c["gate_close_s"] if presented and c["gate_enabled"] else 0.
         clear_s = c["clear_s"] if presented else 0.
-        opening = start + index_s + thermal_s + open_s
+        natural_preparation = index_s + thermal_s + open_s
+        if preparation_window_s is not None and (not isfinite(preparation_window_s) or preparation_window_s < 0):
+            raise ValueError("Preparation window must be finite and nonnegative.")
+        blind_hold = max(0., preparation_window_s-natural_preparation) if preparation_window_s is not None else 0.
+        opening = start + natural_preparation + blind_hold
         end = opening + clear_s + close_s
         latency, resolved, probability, status = None, None, None, "not requested"
         scored = synthetic and presented and plate["target_type"] == "Four-bar"
@@ -178,6 +197,9 @@ class Simulator:
                       feature_width_in=plate["width_in"], spatial_frequency_cyc_mrad=frequency(plate["width_in"], c["collimator_focal_length_mm"]) if plate["target_type"] == "Four-bar" else None,
                       delta_k=float(delta_k), background_temp_c=c["background_temp_c"],
                       blackbody_temp_c=c["background_temp_c"]+delta_k, travel_deg=abs(travel),
+                      display_noise_pct=c["display_noise_pct"],
+                      display_noise_seed=int(np.random.SeedSequence([self.seed,self.trial,0x544F44]).generate_state(1)[0]),
+                      blind_hold_s=blind_hold, observer_view="aperture only" if preparation_window_s is not None else "engineering",
                       main_position_error_mm=float(self.mechanical.normal(0, c["position_sigma_mm"])),
                       motion_s=motion.duration, indexing_s=index_s, thermal_s=thermal_s,
                       presentation_s=clear_s, cycle_s=end-start, trial_s=trial_end-start,
@@ -204,4 +226,6 @@ def batch(c, seed, count, contrasts, observer=False):
     sim.request.shuffle(levels)
     records = [sim.cycle(int(sim.request.choice(slots)), float(d), synthetic=observer) for d in levels]
     return records, dict(seed=seed, trials=count, homing_s=c["home_s"], total_s=sim.clock,
+                         blackbody_setpoints_c=[c["background_temp_c"]+x for x in contrasts],
+                         display_noise_pct=c["display_noise_pct"], noise_affects_synthetic_scoring=False,
                          data_source="synthetic", config_id=config_id(c), parameters=c)

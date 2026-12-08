@@ -2,7 +2,7 @@ from copy import deepcopy
 from math import isclose
 import numpy as np
 import pytest
-from mrtd.model import Motion, Simulator, batch, config_id, frequency, load_config, resolve_probability, validate
+from mrtd.model import Motion, Simulator, batch, config_id, contrast_from_temperature, frequency, live_preparation_window, load_config, resolve_probability, validate
 
 
 def test_published_study_geometry():
@@ -141,3 +141,39 @@ def test_blank_target_is_inhibited():
     c["slots"][11].update(target_type="Blank",orientation="N/A",width_in=0)
     s=Simulator(c);s.home()
     assert not s.cycle(12,.2,synthetic=True)["presented"]
+
+
+def test_absolute_setpoint_and_exported_noise():
+    c=load_config()
+    assert c["blackbody_temp_c"]==35.
+    assert contrast_from_temperature(c,35.)==15.
+    assert contrast_from_temperature(c,19.8)==pytest.approx(-.2)
+    for bad in [float("nan"),float("inf"),-273.15]:
+        with pytest.raises(ValueError):contrast_from_temperature(c,bad)
+    s=Simulator(c);s.home()
+    r=s.cycle(4,contrast_from_temperature(c,35.),synthetic=True)
+    assert r["blackbody_temp_c"]==35.
+    assert r["display_noise_pct"]==1.
+    assert isinstance(r["display_noise_seed"],int)
+
+
+def test_blind_preparation_hides_repeat_and_distance_timing():
+    c=load_config();s=Simulator(c);s.home()
+    contrast=contrast_from_temperature(c,20.2)
+    window=live_preparation_window(c,contrast)
+    records=[s.cycle(slot,contrast,preparation_window_s=window) for slot in [4,4,10,5]]
+    for r in records:
+        assert r["open_s"]-r["start_s"]==pytest.approx(window)
+        assert r["cycle_s"]==pytest.approx(window+c["clear_s"])
+        assert r["blind_hold_s"]>=0
+        assert r["observer_view"]=="aperture only"
+    assert records[1]["travel_deg"]==0
+    assert records[1]["blind_hold_s"]>0
+    assert records[2]["travel_deg"]==180
+
+
+def test_synthetic_view_has_no_blind_timing_hold():
+    s=Simulator(load_config());s.home()
+    r=s.cycle(4,.2,synthetic=True)
+    assert r["blind_hold_s"]==0
+    assert r["observer_view"]=="engineering"

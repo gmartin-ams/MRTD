@@ -1,4 +1,5 @@
 from pathlib import Path
+from time import monotonic
 from streamlit.testing.v1 import AppTest
 
 APP = str(Path(__file__).resolve().parents[1]/"app.py")
@@ -40,3 +41,71 @@ def test_home_and_live_cycle():
     next(b for b in at.sidebar.button if b.label=="Run presentation").click().run()
     assert not at.exception
     assert at.session_state['active']['record']['presented']
+
+
+def set_label(elements,label,value):
+    next(e for e in elements if e.label==label).set_value(value)
+
+
+def test_live_screen_hides_mechanism_and_preserves_stimulus_settings():
+    at=boot()
+    set_label(at.sidebar.radio,"Operating mode","Automatic randomized")
+    at.run()
+    set_label(at.sidebar.selectbox,"Response mode","Live operator")
+    set_label(at.sidebar.number_input,"Blackbody temperature (°C)",20.2)
+    set_label(at.sidebar.slider,"Thermal image noise (%)",1.5)
+    set_label(at.sidebar.number_input,"Presentations",2)
+    next(b for b in at.sidebar.button if b.label=="Start sequence").click().run()
+    assert not at.exception
+    assert at.session_state['live_observer_screen']
+    record=at.session_state['active']['record']
+    assert record['response_source']=="Live operator"
+    assert record['blackbody_temp_c']==20.2
+    assert record['display_noise_pct']==1.5
+    assert record['blind_hold_s']>=0
+    assert len(at.metric)==0
+    assert len(at.get('plotly_chart'))==0
+    assert not any(b.label=="Download live trials" for b in at.button)
+    markup="\n".join(m.value for m in at.markdown)
+    assert 'Wheel turning' in markup
+    assert 'Opaque shutter' in markup
+    assert 'data:image' not in markup
+
+
+def test_synthetic_screen_retains_engineering_metrics():
+    at=boot()
+    set_label(at.sidebar.selectbox,"Response mode","Synthetic observer")
+    set_label(at.sidebar.number_input,"Blackbody temperature (°C)",20.2)
+    next(b for b in at.sidebar.button if b.label=="Home wheel").click().run()
+    next(b for b in at.sidebar.button if b.label=="Run presentation").click().run()
+    assert not at.exception
+    assert not at.session_state['live_observer_screen']
+    assert any(m.label=="Wheel position" for m in at.metric)
+    assert at.session_state['active']['record']['blackbody_temp_c']==20.2
+
+
+def test_live_answer_completion_and_operator_return():
+    at=boot()
+    set_label(at.sidebar.radio,"Operating mode","Automatic randomized");at.run()
+    set_label(at.sidebar.selectbox,"Response mode","Live operator")
+    set_label(at.sidebar.number_input,"Blackbody temperature (°C)",20.2)
+    set_label(at.sidebar.number_input,"Presentations",1)
+    next(b for b in at.sidebar.button if b.label=="Start sequence").click().run()
+    active=at.session_state['active']
+    record=active['record']
+    active['wall_start']=monotonic()-(record['open_s']-record['start_s'])-.1
+    at.run()
+    next(b for b in at.button if b.label=="Resolved").click().run()
+    assert not at.exception
+    assert at.session_state['active']['answered']
+    assert at.session_state['active']['record']['resolved'] is True
+    at.session_state['active']['wall_start']=monotonic()-record['trial_s']-.1
+    at.run()
+    assert not at.exception
+    assert at.session_state['active'] is None
+    assert at.session_state['live_records'][-1]['response_status']=="answered"
+    next(b for b in at.button if b.label=="Return to operator setup").click().run()
+    assert not at.exception
+    assert not at.session_state['live_observer_screen']
+    assert any(m.label=="Wheel position" for m in at.metric)
+    assert any(b.proto.label=="Download live trials" for b in at.get("download_button"))

@@ -1,7 +1,7 @@
 """Engineering diagram and illustrative thermal display, independent of observer scoring."""
 import base64
 from io import BytesIO
-from math import cos, sin, radians
+from math import cos, sin, radians, expm1
 import numpy as np
 from PIL import Image
 import plotly.graph_objects as go
@@ -10,6 +10,21 @@ from .noise import noise_offsets
 
 CYAN = "#42e4de"
 PANEL = "#0d1929"
+APERTURE_RGB=np.array([18.,40.,61.])
+TARGET_RGB=np.array([237.,244.,250.])
+
+
+def target_opacity(c,delta_k):
+    """Exact TOD warm-target curve, mirrored in magnitude for cold MRTD targets."""
+    background=c["background_temp_c"]
+    temperature=background+abs(delta_k)
+    reference=c["display_reference_temp_c"]
+    reference_opacity=c["display_reference_opacity_pct"]/100
+    if temperature<=reference:
+        fraction=max(0.,temperature-background)/(reference-background)
+        middle=min(max(fraction-1/3,0.),1/3)
+        return reference_opacity*(1.2*fraction-.6*middle)
+    return reference_opacity+(1-reference_opacity)*-expm1(-(temperature-reference)/c["display_contrast_scale_c"])
 
 
 def target_rectangles(c, plate):
@@ -67,18 +82,23 @@ def thermal_image(c, plate, delta_k, visible=True, seed=316, noise_frame=0):
     ymm = (yy-n/2)*76.2/n
     if plate["orientation"] == "Horizontal":
         xmm, ymm = ymm, xmm
-    image = np.full((n,n), .40)
+    image = np.broadcast_to(APERTURE_RGB,(n,n,3)).copy()
     aperture = (xx-n/2)**2+(yy-n/2)**2 < (n/2-2)**2
     if visible:
         mask = np.ones((n,n),dtype=bool) if plate["target_type"] == "Open aperture" else np.zeros((n,n),dtype=bool)
         for x0,y0,x1,y1 in target_rectangles(c,plate):
             mask |= (xmm>=x0)&(xmm<x1)&(ymm>=y0)&(ymm<y1)
-        image[mask] += .5*np.tanh(delta_k/c["display_contrast_scale_k"])
-        image += noise_offsets(seed,noise_frame,c["display_noise_pct"],n)
+        target=TARGET_RGB if delta_k>=0 else np.zeros(3)
+        opacity=target_opacity(c,delta_k)
+        image[mask]=image[mask]*(1-opacity)+target*opacity
+        offsets=noise_offsets(seed,noise_frame,c["display_noise_pct"],n)
+        alpha=np.minimum(1.,np.abs(offsets)/np.where(offsets>=0,.84,.16))[...,None]
+        noise_color=np.where(offsets[...,None]>=0,255.,0.)
+        image=image*(1-alpha)+noise_color*alpha
     else:
-        image[:] = .06
-    image[~aperture] = .05
-    return Image.fromarray((np.clip(image,0,1)*255).astype("uint8"))
+        image[:] = [13.,25.,41.]
+    image[~aperture] = [13.,25.,41.]
+    return Image.fromarray(np.rint(np.clip(image,0,255)).astype("uint8"))
 
 
 def shutter_panel_html(c, plate, delta_k, *, state="ready", seed=316, noise_frame=0):
@@ -92,7 +112,7 @@ def shutter_panel_html(c, plate, delta_k, *, state="ready", seed=316, noise_fram
         content='<img alt="Exposed thermal target" src="data:image/png;base64,'+base64.b64encode(buffer.getvalue()).decode('ascii')+'" style="width:100%;display:block">'
     else:
         # Closed means fully opaque, including zero-contrast/noise backgrounds and all target shapes.
-        content='<div aria-label="Opaque shutter" style="aspect-ratio:1;background:linear-gradient(90deg,#24354a 49.6%,#09111d 49.6%,#09111d 50.4%,#24354a 50.4%);display:grid;place-items:center"><span style="color:#c3d0df;font-size:1.3rem;letter-spacing:.12em">SHUTTER CLOSED</span></div>'
+        content='<div aria-label="Opaque shutter" style="aspect-ratio:1;background:#0d1929;display:grid;place-items:center"><span style="color:#c3d0df;font-size:1.3rem;letter-spacing:.12em">SHUTTER CLOSED</span></div>'
     return '<div role="region" aria-label="Observer aperture" style="width:100%;max-width:min(480px,calc(100dvh - 300px));margin:0 auto;border:2px solid '+color+';border-radius:14px;overflow:hidden;background:#0d1929"><div role="status" style="text-align:center;color:'+color+';font-size:1.15rem;padding:12px">'+status+'</div>'+content+'</div>'
 
 

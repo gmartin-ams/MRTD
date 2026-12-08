@@ -17,6 +17,14 @@ def load_config():
         return tomllib.load(f)
 
 
+def display_defaults(c):
+    """Migrate prior profiles from the stronger tanh display to the TOD display."""
+    c.pop("display_contrast_scale_k",None)
+    for key,value in dict(display_reference_temp_c=35.,display_reference_opacity_pct=5.,display_contrast_scale_c=7.).items():
+        c.setdefault(key,value)
+    return c
+
+
 def config_id(config):
     return hashlib.sha256(json.dumps(config, sort_keys=True).encode()).hexdigest()[:16]
 
@@ -47,15 +55,17 @@ def validate(c):
     positive = ["collimator_focal_length_mm", "wheel_speed_deg_s", "wheel_accel_deg_s2",
                 "thermal_slew_k_s", "observer_latency_median_s", "response_timeout_s",
                 "observer_base_threshold_k", "observer_frequency_scale_cyc_mrad",
-                "observer_transition_k", "display_contrast_scale_k", "sensor_nyquist_cyc_mrad", "crosshair_length_in"]
+                "observer_transition_k", "display_contrast_scale_c", "sensor_nyquist_cyc_mrad", "crosshair_length_in"]
     nonnegative = ["settle_s", "home_s", "gate_open_s", "gate_close_s", "clear_s",
                    "thermal_settle_s", "position_sigma_mm", "observer_latency_log_sigma",
-                   "display_noise_pct"]
-    for k in positive + nonnegative + ["background_temp_c", "blackbody_temp_c"]:
+                   "display_noise_pct", "display_reference_opacity_pct"]
+    for k in positive + nonnegative + ["background_temp_c", "blackbody_temp_c", "display_reference_temp_c"]:
         if isinstance(c[k], bool) or not isinstance(c[k], (int, float)) or not isfinite(c[k]):
             raise ValueError(f"{k} must be finite.")
     if c["background_temp_c"] <= -273.15 or c["blackbody_temp_c"] <= -273.15:
         raise ValueError("Temperatures must be above absolute zero.")
+    if c["display_reference_temp_c"]<=c["background_temp_c"] or c["display_reference_opacity_pct"]>100:
+        raise ValueError("Display reference must exceed background; opacity must be 0–100%.")
     for k in positive:
         if c[k] <= 0:
             raise ValueError(f"{k} must be positive.")
@@ -146,18 +156,25 @@ class Simulator:
         self.clock = 0.
         self.trial = 0
         self.homed = False
+        self.pending_live = None
 
     def home(self):
+        if self.pending_live is not None:
+            raise ValueError("Answer or cancel the live presentation before homing.")
         self.angle = 0.
         self.clock += self.c["home_s"]
         self.homed = True
         return self.c["home_s"]
 
-    def cycle(self, slot, delta_k, present=True, synthetic=False, *, preparation_window_s=None):
+    def cycle(self, slot, delta_k, present=True, synthetic=False, *, preparation_window_s=None,live_operator=False):
+        if self.pending_live is not None:
+            raise ValueError("Answer or cancel the live presentation before indexing another target.")
         if not self.homed:
             raise ValueError("Home the wheel before indexing.")
         if not isinstance(slot, int) or not 1 <= slot <= 12 or not isfinite(delta_k):
             raise ValueError("Valid slot and finite contrast required.")
+        if synthetic and live_operator:
+            raise ValueError("Choose one observer mode per presentation.")
         c = self.c
         plate = c["slots"][slot-1]
         goal = -(slot-1) * 30.
@@ -208,10 +225,34 @@ class Simulator:
                       resolved=resolved, response_time_s=latency, modeled_resolve_probability=probability,
                       start_angle=start_angle, end_angle=start_angle+travel,
                       gate_enabled=c["gate_enabled"])
+        if live_operator and presented and plate["target_type"]=="Four-bar":
+            record.update(presentation_s=None,cycle_s=None,trial_s=None,end_s=None,trial_end_s=None,
+                          response_status="awaiting answer",exposure_policy="until answer")
+            self.pending_live=record
+            trial_end=opening
+        else:
+            record["exposure_policy"]="fixed duration"
         self.angle += travel
         if present:
             self.delta_k = float(delta_k)
         self.clock = trial_end
+        return record
+
+    def finish_live(self,record,latency_s,resolved=None,*,cancelled=False):
+        """Close at the live answer, with no automatic exposure limit or response timeout."""
+        if self.pending_live is not record or not isfinite(latency_s) or latency_s<0:
+            raise ValueError("A pending live presentation and nonnegative latency are required.")
+        if not cancelled and not isinstance(resolved,bool):
+            raise ValueError("Choose resolved or unresolved.")
+        close_s=self.c["gate_close_s"] if self.c["gate_enabled"] else 0.
+        event_s=record["open_s"]+latency_s
+        end=event_s+close_s
+        record.update(presentation_s=latency_s,cycle_s=end-record["start_s"],trial_s=end-record["start_s"],
+                      end_s=end,trial_end_s=end,response_event_s=event_s,
+                      response_time_s=None if cancelled else latency_s,resolved=None if cancelled else resolved,
+                      response_status="cancelled" if cancelled else "answered")
+        self.clock=end
+        self.pending_live=None
         return record
 
 

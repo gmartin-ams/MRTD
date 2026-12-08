@@ -1,0 +1,238 @@
+{
+  "accessed": "2026-12-08",
+  "models": {
+    "316": [
+      {
+        "Specification": "Positions",
+        "Published value": "12",
+        "Source": "S1 / S4"
+      },
+      {
+        "Specification": "Clear aperture",
+        "Published value": "3.00 in / 76.2 mm",
+        "Source": "S1 / S2 / S3"
+      },
+      {
+        "Specification": "Repeatability",
+        "Published value": "Better than 0.001 in / 25.4 \u00b5m; bound, not sigma",
+        "Source": "S1"
+      },
+      {
+        "Specification": "Holding mechanism",
+        "Published value": "Zero-backlash detent; no continuous holding torque",
+        "Source": "S1"
+      },
+      {
+        "Specification": "Illuminators",
+        "Published value": "331 / 333 (not VSX sphere model numbers)",
+        "Source": "S1 / S4"
+      },
+      {
+        "Specification": "Temperature display resolution",
+        "Published value": "0.01 or 0.001 \u00b0C selectable; not a temperature-accuracy specification",
+        "Source": "S1"
+      },
+      {
+        "Specification": "Remote interfaces",
+        "Published value": "Via system controller: optional IEEE-488, RS-232, Ethernet; not direct wheel connectors",
+        "Source": "S1"
+      },
+      {
+        "Specification": "Housing width \u00d7 height (outline)",
+        "Published value": "19.69 \u00d7 18.25 in / 500.126 \u00d7 463.55 mm",
+        "Source": "S2"
+      },
+      {
+        "Specification": "Aperture location (outline)",
+        "Published value": "3.56 in from right edge; 9.12 in from bottom",
+        "Source": "S2"
+      },
+      {
+        "Specification": "Depth codes F / G / H",
+        "Published value": "1.50 / 0.51 / 2.13 in (see legacy diagram)",
+        "Source": "S4"
+      },
+      {
+        "Specification": "Approx. weight without targets",
+        "Published value": "23 lb / 10.43 kg",
+        "Source": "S2"
+      },
+      {
+        "Specification": "Blackbody compatibility",
+        "Published value": "2003 / DB-04 as listed in legacy datasheet; verify controller/cable configuration",
+        "Source": "S4"
+      },
+      {
+        "Specification": "Drawing",
+        "Published value": "SK-355 Rev A; 1997 motor revision",
+        "Source": "S2"
+      }
+    ],
+    "316i": [
+      {
+        "Specification": "Positions",
+        "Published value": "12",
+        "Source": "S1 / S4"
+      },
+      {
+        "Specification": "Clear aperture",
+        "Published value": "3.00 in / 76.2 mm",
+        "Source": "S1 / S2 / S3"
+      },
+      {
+        "Specification": "Repeatability",
+        "Published value": "Better than 0.001 in / 25.4 \u00b5m; bound, not sigma",
+        "Source": "S1"
+      },
+      {
+        "Specification": "Holding mechanism",
+        "Published value": "Zero-backlash detent; no continuous holding torque",
+        "Source": "S1"
+      },
+      {
+        "Specification": "Illuminators",
+        "Published value": "331 / 333 (not VSX sphere model numbers)",
+        "Source": "S1 / S4"
+      },
+      {
+        "Specification": "Temperature display resolution",
+        "Published value": "0.01 or 0.001 \u00b0C selectable; not a temperature-accuracy specification",
+        "Source": "S1"
+      },
+      {
+        "Specification": "Remote interfaces",
+        "Published value": "Via system controller: optional IEEE-488, RS-232, Ethernet; not direct wheel connectors",
+        "Source": "S1"
+      },
+      {
+        "Specification": "Housing width \u00d7 height (outline)",
+        "Published value": "19.69 \u00d7 18.25 in / 500.126 \u00d7 463.55 mm",
+        "Source": "S3"
+      },
+      {
+        "Specification": "Web table C / D",
+        "Published value": "3.56 / 9.12 in; outline datums show 3.562 / 9.125 in",
+        "Source": "S1 / S3"
+      },
+      {
+        "Specification": "Depth codes F / G / H",
+        "Published value": "1.58 / 0.98 / 0.63 in (see current diagram)",
+        "Source": "S1"
+      },
+      {
+        "Specification": "Motor protrusion below focal plane",
+        "Published value": "4.63 in with standard straight drive; right-angle option available",
+        "Source": "S3"
+      },
+      {
+        "Specification": "Approx. weight without targets",
+        "Published value": "22 lb / 9.98 kg",
+        "Source": "S3"
+      },
+      {
+        "Specification": "Blackbody compatibility",
+        "Published value": "DB-04, Infinity family",
+        "Source": "S1"
+      },
+      {
+        "Specification": "Wheel connectors",
+        "Published value": "J1: male 15-pin high-density D-sub; J2: RJ-12 modular",
+        "Source": "S3"
+      },
+      {
+        "Specification": "Drawing",
+        "Published value": "319-000-700 Rev NC, 2011-09-28",
+        "Source": "S3"
+      }
+    ]
+  },
+  "target": [
+    {
+      "Specification": "Blank format",
+      "Published value": "Size 3: 3.373 in outer diameter; 3.000 in clear aperture",
+      "Source": "S5 sheet 2"
+    },
+    {
+      "Specification": "Reference blank thickness",
+      "Published value": "0.26 in in side-view illustration",
+      "Source": "S5 sheet 2"
+    },
+    {
+      "Specification": "Emissive reference area",
+      "Published value": "7.069 in\u00b2",
+      "Source": "S5 sheet 2"
+    },
+    {
+      "Specification": "Four-bar geometry",
+      "Published value": "4 bars, 3 equal gaps, bar length 7\u00d7width; overall square 7\u00d7width",
+      "Source": "S5 sheet 4"
+    },
+    {
+      "Specification": "Size-3 single four-bar width limits",
+      "Published value": "0.0016\u20130.2724 in; custom work may differ",
+      "Source": "S5 sheet 4"
+    },
+    {
+      "Specification": "Feature limit caveat",
+      "Published value": "2.697 in is the max size-3 pinhole / listed diagonal constraint for some patterns, not a universal four-bar diameter",
+      "Source": "S5 sheets 3, 6"
+    },
+    {
+      "Specification": "Target clocking",
+      "Published value": "Manual rotation with reference features at 0\u00b0, 45\u00b0, 90\u00b0; no powered per-target axis specified",
+      "Source": "S6 / S3"
+    },
+    {
+      "Specification": "Laser-cut feature tolerances (in)",
+      "Published value": "\u2265.0050: \u00b1.0005; .0040\u2013.0049: \u00b1.0004; .0030\u2013.0039: \u00b1.0003; below .0030: \u00b1.0002",
+      "Source": "S5 sheet 1"
+    },
+    {
+      "Specification": "Feature centration",
+      "Published value": "0.0015 in relative to blank OD",
+      "Source": "S5 sheet 1"
+    }
+  ],
+  "sources": [
+    {
+      "id": "S1",
+      "title": "SBIR current Target Wheels specifications (accessed 2026-12-08)",
+      "url": "https://sbir.com/products/accessories/target-wheels/"
+    },
+    {
+      "id": "S2",
+      "title": "Model 316 outline SK-355 Rev A (1997 revision)",
+      "url": "https://sbir.com/OutlineDrawings/TargetWheels/316%20TW.pdf"
+    },
+    {
+      "id": "S3",
+      "title": "Model 316i outline 319-000-700 Rev NC (2011)",
+      "url": "https://sbir.com/OutlineDrawings/TargetWheels/316i%20Tgt%20Wheel.PDF"
+    },
+    {
+      "id": "S4",
+      "title": "Legacy 300 Series datasheet 319-000-302 Rev A",
+      "url": "https://sbir.com/wp-content/uploads/2019/08/319-000-302_A.pdf"
+    },
+    {
+      "id": "S5",
+      "title": "Laser-cut targets 319-002-420 Rev C, sheets 1, 2 and 4",
+      "url": "https://sbir.com/wp-content/uploads/2026/04/319-002-420_C.pdf"
+    },
+    {
+      "id": "S6",
+      "title": "SBIR Standard and Custom Targets",
+      "url": "https://sbir.com/products/accessories/targets/"
+    },
+    {
+      "id": "S7",
+      "title": "Irwin & Grigor, An alternate method for performing MRTD measurements (2014), DOI 10.1117/12.2054401",
+      "url": "https://sbir.com/PDFs/SPIE-Std-Products-Publications/An%20alternate%20method%20for%20performing%20MRTD%20measurements.pdf"
+    },
+    {
+      "id": "S8",
+      "title": "SBIR guidance on MRTD spatial-frequency sets",
+      "url": "https://sbir.com/faq-items/what-is-an-appropriate-set-of-4-bar-targets-for-mrtd-minimum-resolvable-temperature-difference-measurement/"
+    }
+  ]
+}

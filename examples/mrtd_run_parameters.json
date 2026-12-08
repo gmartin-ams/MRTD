@@ -1,0 +1,121 @@
+{
+  "seed": 316,
+  "trials": 256,
+  "homing_s": 2.0,
+  "total_s": 1187.7671136943427,
+  "blackbody_setpoints_c": [
+    19.8,
+    19.9,
+    20.05,
+    20.1,
+    20.2
+  ],
+  "display_noise_pct": 1.0,
+  "noise_affects_synthetic_scoring": false,
+  "data_source": "synthetic",
+  "config_id": "8e83c72600960a2b",
+  "parameters": {
+    "model": "316i",
+    "collimator_focal_length_mm": 2540.0,
+    "sensor_nyquist_cyc_mrad": 4.25,
+    "background_temp_c": 20.0,
+    "blackbody_temp_c": 35.0,
+    "wheel_speed_deg_s": 60.0,
+    "wheel_accel_deg_s2": 120.0,
+    "settle_s": 0.1,
+    "home_s": 2.0,
+    "gate_enabled": false,
+    "gate_open_s": 0.12,
+    "gate_close_s": 0.12,
+    "clear_s": 2.0,
+    "thermal_slew_k_s": 1.0,
+    "thermal_settle_s": 0.5,
+    "position_sigma_mm": 0.005,
+    "fault_probability": 0.0,
+    "observer_latency_median_s": 0.85,
+    "observer_latency_log_sigma": 0.4,
+    "response_timeout_s": 10.0,
+    "observer_base_threshold_k": 0.08,
+    "observer_frequency_scale_cyc_mrad": 0.6,
+    "observer_transition_k": 0.025,
+    "observer_false_alarm": 0.01,
+    "observer_lapse": 0.01,
+    "display_contrast_scale_k": 0.5,
+    "display_noise_pct": 1.0,
+    "crosshair_length_in": 1.0,
+    "slots": [
+      {
+        "slot": 1,
+        "target_type": "Open aperture",
+        "width_in": 3.0,
+        "orientation": "N/A"
+      },
+      {
+        "slot": 2,
+        "target_type": "Window",
+        "width_in": 1.0,
+        "orientation": "N/A"
+      },
+      {
+        "slot": 3,
+        "target_type": "Crosshair",
+        "width_in": 0.01,
+        "orientation": "N/A"
+      },
+      {
+        "slot": 4,
+        "target_type": "Four-bar",
+        "width_in": 0.25,
+        "orientation": "Vertical"
+      },
+      {
+        "slot": 5,
+        "target_type": "Four-bar",
+        "width_in": 0.125,
+        "orientation": "Vertical"
+      },
+      {
+        "slot": 6,
+        "target_type": "Four-bar",
+        "width_in": 0.0625,
+        "orientation": "Vertical"
+      },
+      {
+        "slot": 7,
+        "target_type": "Four-bar",
+        "width_in": 0.0417,
+        "orientation": "Vertical"
+      },
+      {
+        "slot": 8,
+        "target_type": "Four-bar",
+        "width_in": 0.025,
+        "orientation": "Vertical"
+      },
+      {
+        "slot": 9,
+        "target_type": "Four-bar",
+        "width_in": 0.0179,
+        "orientation": "Vertical"
+      },
+      {
+        "slot": 10,
+        "target_type": "Four-bar",
+        "width_in": 0.0143,
+        "orientation": "Vertical"
+      },
+      {
+        "slot": 11,
+        "target_type": "Four-bar",
+        "width_in": 0.0119,
+        "orientation": "Vertical"
+      },
+      {
+        "slot": 12,
+        "target_type": "Four-bar",
+        "width_in": 0.01,
+        "orientation": "Vertical"
+      }
+    ]
+  }
+}

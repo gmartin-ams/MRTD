@@ -28,7 +28,10 @@ observer_frequency_scale_cyc_mrad = 0.6
 observer_transition_k = 0.025
 observer_false_alarm = 0.01
 observer_lapse = 0.01
-display_contrast_scale_k = 0.5
+# Display-only opacity curve and palette match ATLAS-TOD.
+display_reference_temp_c = 35.0
+display_reference_opacity_pct = 5.0
+display_contrast_scale_c = 7.0
 display_noise_pct = 1.0
 # User-proposed 100-inch configuration, not a manufacturer factory slot map.
 # width_in means bar width, window side, or crosshair line width as appropriate.

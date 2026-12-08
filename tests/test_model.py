@@ -177,3 +177,30 @@ def test_synthetic_view_has_no_blind_timing_hold():
     r=s.cycle(4,.2,synthetic=True)
     assert r["blind_hold_s"]==0
     assert r["observer_view"]=="engineering"
+
+
+def test_live_exposure_is_pending_until_answer_without_timeout():
+    c=load_config();s=Simulator(c);s.home()
+    r=s.cycle(4,4,live_operator=True)
+    assert r['presentation_s'] is None and r['end_s'] is None
+    assert r['trial_s'] is None and r['response_status']=='awaiting answer'
+    with pytest.raises(ValueError,match='Answer or cancel'):s.cycle(5,4)
+    with pytest.raises(ValueError,match='Answer or cancel'):s.home()
+    s.finish_live(r,60.,False)
+    assert r['response_status']=='answered'
+    assert r['resolved'] is False
+    assert r['presentation_s']==60.
+    assert r['response_time_s']>c['response_timeout_s']
+    assert r['end_s']==pytest.approx(r['open_s']+60.)
+    assert s.clock==r['trial_end_s']
+    s.cycle(5,4)
+
+
+def test_live_cancellation_is_separate_from_unresolved():
+    c=load_config();c['gate_enabled']=True
+    s=Simulator(c);s.home()
+    r=s.cycle(4,4,live_operator=True)
+    s.finish_live(r,3.,cancelled=True)
+    assert r['response_status']=='cancelled'
+    assert r['resolved'] is None and r['response_time_s'] is None
+    assert r['end_s']==pytest.approx(r['open_s']+3+c['gate_close_s'])

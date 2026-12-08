@@ -1,0 +1,89 @@
+"""Engineering diagram and illustrative thermal display, independent of observer scoring."""
+import base64
+from io import BytesIO
+from math import cos, sin, radians
+import numpy as np
+from PIL import Image
+import plotly.graph_objects as go
+from .model import Motion
+
+CYAN = "#42e4de"
+PANEL = "#0d1929"
+
+
+def target_rectangles(c, plate):
+    w = plate["width_in"]*25.4
+    kind = plate["target_type"]
+    if kind == "Four-bar":
+        return [(-3.5*w+2*b*w,-3.5*w,-2.5*w+2*b*w,3.5*w) for b in range(4)]
+    if kind == "Window":
+        return [(-w/2,-w/2,w/2,w/2)]
+    if kind == "Crosshair":
+        length=c["crosshair_length_in"]*25.4
+        return [(-w/2,-length/2,w/2,length/2),(-length/2,-w/2,length/2,w/2)]
+    return []
+
+
+def schematic(c, angle=0., selected=1, illuminated=False, outside=25):
+    # Pitch radius is an explicitly schematic assumption, never derived by scaling SBIR drawings.
+    orbit, radius = 175., 38.1
+    fig = go.Figure()
+    fig.add_shape(type="circle", x0=-225, x1=225, y0=-225, y1=225, fillcolor="#14243a", line_color="#38516a")
+    fig.add_shape(type="circle", x0=-175, x1=175, y0=-175, y1=175, line=dict(color="#334967", dash="dot"))
+    for plate in c["slots"]:
+        theta = radians(180-(angle+(plate["slot"]-1)*30))
+        x, y = orbit*cos(theta), orbit*sin(theta)
+        active = plate["slot"] == selected
+        color = CYAN if active else "#6585a4"
+        fig.add_shape(type="circle", x0=x-radius, x1=x+radius, y0=y-radius, y1=y+radius,
+                      fillcolor="#12283d", line=dict(color=color, width=2 if active else 1))
+        # Patterns are clocked at installation to be H/V when indexed into the aperture.
+        if plate["target_type"] == "Open aperture":
+            fig.add_shape(type="circle",x0=x-radius,x1=x+radius,y0=y-radius,y1=y+radius,fillcolor="#a8b8c8",line_width=0)
+        elif plate["target_type"] != "Blank":
+            rot = radians(-(angle+(plate["slot"]-1)*30) + (90 if plate["orientation"] == "Horizontal" else 0))
+            for x0,y0,x1,y1 in target_rectangles(c,plate):
+                pts = [(x0,y0),(x1,y0),(x1,y1),(x0,y1),(x0,y0)]
+                fig.add_trace(go.Scatter(x=[x+u*cos(rot)-v*sin(rot) for u,v in pts],
+                    y=[y+u*sin(rot)+v*cos(rot) for u,v in pts], fill="toself", mode="lines",
+                    line=dict(color="#d9e3ed", width=0), fillcolor="#d9e3ed", hoverinfo="skip"))
+        fig.add_annotation(x=x, y=y-radius-10, text=str(plate["slot"]), showarrow=False, font=dict(color=color, size=13))
+    # Simple mask outside a fixed square surrounding the circular clear aperture.
+    for x0,x1,y0,y1 in [(-245,-215,-245,245),(-135,245,-245,245),(-215,-135,40,245),(-215,-135,-245,-40)]:
+        fig.add_shape(type="rect", x0=x0,x1=x1,y0=y0,y1=y1,line_width=0,fillcolor=PANEL,opacity=1-outside/100)
+    fig.add_shape(type="circle",x0=-213.1,x1=-136.9,y0=-38.1,y1=38.1,
+                  line=dict(color=CYAN if illuminated else "#f6ad63",width=3))
+    fig.add_annotation(x=0,y=0,text="316" if c["model"] == "316" else "316i",showarrow=False,font=dict(color=CYAN,size=22))
+    fig.update_layout(height=450,margin=dict(l=0,r=0,t=0,b=0),showlegend=False,paper_bgcolor=PANEL,plot_bgcolor=PANEL,
+                      xaxis=dict(range=[-245,245],visible=False),yaxis=dict(range=[-245,245],visible=False,scaleanchor="x"))
+    return fig
+
+
+def thermal_image(c, plate, delta_k, visible=True, seed=316):
+    n = 384
+    yy, xx = np.mgrid[:n,:n]
+    xmm = (xx-n/2)*76.2/n
+    ymm = (yy-n/2)*76.2/n
+    if plate["orientation"] == "Horizontal":
+        xmm, ymm = ymm, xmm
+    image = np.full((n,n), .40)
+    aperture = (xx-n/2)**2+(yy-n/2)**2 < (n/2-2)**2
+    if visible:
+        mask = np.ones((n,n),dtype=bool) if plate["target_type"] == "Open aperture" else np.zeros((n,n),dtype=bool)
+        for x0,y0,x1,y1 in target_rectangles(c,plate):
+            mask |= (xmm>=x0)&(xmm<x1)&(ymm>=y0)&(ymm<y1)
+        image[mask] += .5*np.tanh(delta_k/c["display_contrast_scale_k"])
+        image += np.random.default_rng(seed).uniform(-1,1,(n,n))*c["display_noise_pct"]/100
+    else:
+        image[:] = .06
+    image[~aperture] = .05
+    return Image.fromarray((np.clip(image,0,1)*255).astype("uint8"))
+
+
+def animation_html(c, record):
+    """Standalone playback; record clock is fixed by the server model, not browser timing."""
+    import json
+    # Canvas playback includes index, thermal stabilization, exposure, then closing.
+    payload = json.dumps(dict(record=record, config=c)).replace("</", "<\\/")
+    return ("<canvas id='rig' width='600' height='500' style='width:100%;background:#0d1929;border-radius:12px'></canvas>"
+            "<script>const DATA="+payload+";" + ( __import__("pathlib").Path(__file__).with_name("animation.js").read_text()) + "</script>")

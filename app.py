@@ -14,7 +14,7 @@ import streamlit.components.v1 as components
 from mrtd.model import Simulator, active_slots, batch, config_id, contrast_from_temperature, display_defaults, frequency, live_preparation_window, load_config, validate
 from mrtd.aperture import render_open_aperture
 from mrtd.analysis import THRESHOLD_COLUMNS, import_atlas, import_thresholds, pair_thresholds, sequence_stats, timing_summary
-from mrtd.view import animation_html, schematic, shutter_panel_html, thermal_image
+from mrtd.view import animation_html, schematic, shutter_panel_html
 from mrtd.noise import NOISE_RATE_HZ
 
 ROOT = Path(__file__).resolve().parent
@@ -324,7 +324,7 @@ elif page == "MRTD thresholds":
             except (ValueError,TypeError) as exc:
                 st.error(str(exc))
     with col2:
-        st.image(thermal_image(c,plate,dt,True),width=380)
+        render_open_aperture(c,plate,dt,316,"threshold-preview",key="threshold-aperture")
         st.caption(f"Blackbody {c['background_temp_c']+dt:.4f} °C · background {c['background_temp_c']:.3f} °C · display noise {c['display_noise_pct']:.1f}%")
         st.metric("Spatial frequency",f"{frequency(plate['width_in'],c['collimator_focal_length_mm']):.4f} cycles/mrad")
         st.caption(f"{frequency(plate['width_in'],c['collimator_focal_length_mm'])/c['sensor_nyquist_cyc_mrad']:.3f} × assumed UUT Nyquist ({c['sensor_nyquist_cyc_mrad']:.2f} cycles/mrad). Orientation describes bar direction; clocking is manual.")

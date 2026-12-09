@@ -119,3 +119,18 @@ def test_manual_horizontal_setup_is_exported():
     assert not at.exception
     assert at.session_state['active']['record']['orientation']=='Horizontal'
     assert at.session_state['active']['config']['slots'][3]['orientation']=='Horizontal'
+
+
+def test_threshold_noise_slider_records_selected_profile():
+    at=boot()
+    at.sidebar.radio[0].set_value("MRTD thresholds").run()
+    for strength in [0.0,5.0]:
+        set_label(at.slider,"Threshold image noise (%)",strength)
+        next(b for b in at.button if b.label=="Record threshold").click().run()
+        assert not at.exception
+        row=at.session_state['thresholds'][-1]
+        profile=at.session_state['threshold_profiles'][row['config_id']]
+        assert profile['display_noise_pct']==strength
+    assert at.session_state['thresholds'][0]['config_id']!=at.session_state['thresholds'][1]['config_id']
+    assert at.session_state['config']['display_noise_pct']==1.0
+

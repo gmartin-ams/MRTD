@@ -306,6 +306,9 @@ elif page == "MRTD thresholds":
         slot = st.selectbox("Four-bar plate",[s["slot"] for s in active_slots(c)],format_func=slot_name)
         plate = c["slots"][slot-1]
         dt = st.number_input("Signed threshold ΔT (K)",min_value=-50.,max_value=50.,value=.1,step=.005,format="%.4f")
+        threshold_noise = st.slider("Threshold image noise (%)",0.0,5.0,float(c["display_noise_pct"]),step=0.1,key="threshold_noise")
+        threshold_config = deepcopy(c)
+        threshold_config["display_noise_pct"] = threshold_noise
         origin = st.radio("Record source",["Screen demonstration","External bench measurement"])
         run = st.text_input("Run / protocol ID", "MRTD-001")
         observer_id = st.text_input("Observer ID", "observer-1")
@@ -315,17 +318,17 @@ elif page == "MRTD thresholds":
                        bar_width_in=plate["width_in"],orientation=plate["orientation"],
                        spatial_frequency_cyc_mrad=frequency(plate["width_in"],c["collimator_focal_length_mm"]),
                        background_temp_c=c["background_temp_c"],delta_k=dt,
-                       data_source="measured" if origin == "External bench measurement" else "screen demonstration",config_id=config_id(c))
+                       data_source="measured" if origin == "External bench measurement" else "screen demonstration",config_id=config_id(threshold_config))
             try:
                 checked = import_thresholds(StringIO(pd.DataFrame(ss.thresholds+[row]).to_csv(index=False)))
                 ss.thresholds = checked.to_dict("records")
-                ss.threshold_profiles[config_id(c)] = deepcopy(c)
+                ss.threshold_profiles[config_id(threshold_config)] = deepcopy(threshold_config)
                 st.success("Threshold recorded.")
             except (ValueError,TypeError) as exc:
                 st.error(str(exc))
     with col2:
-        render_open_aperture(c,plate,dt,316,"threshold-preview",key="threshold-aperture")
-        st.caption(f"Blackbody {c['background_temp_c']+dt:.4f} °C · background {c['background_temp_c']:.3f} °C · display noise {c['display_noise_pct']:.1f}%")
+        render_open_aperture(threshold_config,plate,dt,316,"threshold-preview",key="threshold-aperture")
+        st.caption(f"Blackbody {c['background_temp_c']+dt:.4f} °C · background {c['background_temp_c']:.3f} °C · display noise {threshold_noise:.1f}%")
         st.metric("Spatial frequency",f"{frequency(plate['width_in'],c['collimator_focal_length_mm']):.4f} cycles/mrad")
         st.caption(f"{frequency(plate['width_in'],c['collimator_focal_length_mm'])/c['sensor_nyquist_cyc_mrad']:.3f} × assumed UUT Nyquist ({c['sensor_nyquist_cyc_mrad']:.2f} cycles/mrad). Orientation describes bar direction; clocking is manual.")
     upload = st.file_uploader("Import threshold records",type="csv")

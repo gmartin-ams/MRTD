@@ -15,8 +15,7 @@ gate_enabled = false
 gate_open_s = 0.12
 gate_close_s = 0.12
 clear_s = 2.0
-thermal_slew_k_s = 1.0
-thermal_settle_s = 0.5
+# Blackbody temperature is assumed already stabilized; no thermal wait is modeled.
 position_sigma_mm = 0.005
 fault_probability = 0.0
 observer_latency_median_s = 0.85

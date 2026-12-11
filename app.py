@@ -418,7 +418,7 @@ elif page == "Monte Carlo":
             if st.button("Run sensitivity scenarios"):
                 result=[]
                 config=meta["parameters"]
-                for field in ["wheel_speed_deg_s","wheel_accel_deg_s2","settle_s","thermal_slew_k_s","thermal_settle_s"]:
+                for field in ["wheel_speed_deg_s","wheel_accel_deg_s2","settle_s"]:
                     for factor in [.8,1.2]:
                         changed=deepcopy(config)
                         changed[field]*=factor
@@ -440,7 +440,7 @@ elif page == "ATLAS comparison":
     basis = st.radio("MRTD dataset",["Latest Monte Carlo","Live session"],horizontal=True)
     rows = ss.batch_records if basis == "Latest Monte Carlo" else ss.live_records
     confirmed = st.checkbox("I confirm matching timing boundaries, exposure durations, thermal setup, and comparable protocols.")
-    st.caption("MRTD live cycle_s includes exposure until the observer answers; synthetic trials use a fixed exposure. Match the other system's exposure policy before interpreting timing differences. MRTD also includes thermal conditioning, blind_hold_s and any external gate travel; homing is separate.")
+    st.caption("MRTD live cycle_s includes exposure until the observer answers; synthetic trials use a fixed exposure. Match the other system's exposure policy before interpreting timing differences. Blackbody temperature is assumed stabilized, with no thermal wait. MRTD includes blind_hold_s and any external gate travel; homing is separate.")
     if upload is not None:
         try:
             atlas = import_atlas(upload)

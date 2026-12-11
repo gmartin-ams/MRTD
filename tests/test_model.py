@@ -179,6 +179,22 @@ def test_synthetic_view_has_no_blind_timing_hold():
     assert r["observer_view"]=="engineering"
 
 
+@pytest.mark.parametrize("temperature",[15.,24.,35.,60.])
+def test_stabilized_blackbody_adds_no_wait_at_any_setpoint(temperature):
+    c=load_config();s=Simulator(c);s.home()
+    contrast=contrast_from_temperature(c,temperature)
+    window=live_preparation_window(c,contrast)
+    assert window==pytest.approx(3.6)
+    r=s.cycle(4,contrast,preparation_window_s=window,live_operator=True)
+    assert r['thermal_s']==0.
+    assert r['open_s']-r['start_s']==pytest.approx(3.6)
+    assert r['blackbody_temp_c']==temperature
+    s.finish_live(r,1.,True)
+    r=s.cycle(5,-contrast,synthetic=True)
+    assert r['thermal_s']==0.
+    assert r['open_s']-r['start_s']==pytest.approx(r['indexing_s'])
+
+
 def test_live_exposure_is_pending_until_answer_without_timeout():
     c=load_config();s=Simulator(c);s.home()
     r=s.cycle(4,4,live_operator=True)

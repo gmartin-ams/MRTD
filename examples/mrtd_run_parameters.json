@@ -2,7 +2,7 @@
   "seed": 316,
   "trials": 256,
   "homing_s": 2.0,
-  "total_s": 1187.7671136943427,
+  "total_s": 1019.2671136943463,
   "blackbody_setpoints_c": [
     19.8,
     19.9,
@@ -13,7 +13,7 @@
   "display_noise_pct": 1.0,
   "noise_affects_synthetic_scoring": false,
   "data_source": "synthetic",
-  "config_id": "8d2687f44e7eb33d",
+  "config_id": "98c846d77b08b7fc",
   "parameters": {
     "model": "316i",
     "collimator_focal_length_mm": 2540.0,
@@ -28,8 +28,6 @@
     "gate_open_s": 0.12,
     "gate_close_s": 0.12,
     "clear_s": 2.0,
-    "thermal_slew_k_s": 1.0,
-    "thermal_settle_s": 0.5,
     "position_sigma_mm": 0.005,
     "fault_probability": 0.0,
     "observer_latency_median_s": 0.85,

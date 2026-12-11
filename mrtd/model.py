@@ -20,6 +20,9 @@ def load_config():
 def display_defaults(c):
     """Migrate prior profiles from the stronger tanh display to the TOD display."""
     c.pop("display_contrast_scale_k",None)
+    # Legacy profiles may still contain the removed thermal timing assumptions.
+    c.pop("thermal_slew_k_s",None)
+    c.pop("thermal_settle_s",None)
     for key,value in dict(display_reference_temp_c=35.,display_reference_opacity_pct=5.,display_contrast_scale_c=7.).items():
         c.setdefault(key,value)
     return c
@@ -47,17 +50,16 @@ def contrast_from_temperature(config, blackbody_temp_c):
 def live_preparation_window(config, contrast, previous_contrast=0.):
     """Common closed interval for a fixed-temperature live run, even on repeated slots."""
     motion = Motion(180., config["wheel_speed_deg_s"], config["wheel_accel_deg_s2"])
-    thermal = abs(contrast-previous_contrast)/config["thermal_slew_k_s"]+config["thermal_settle_s"]
-    return motion.duration + config["settle_s"] + thermal + (config["gate_open_s"] if config["gate_enabled"] else 0.)
+    return motion.duration + config["settle_s"] + (config["gate_open_s"] if config["gate_enabled"] else 0.)
 
 
 def validate(c):
     positive = ["collimator_focal_length_mm", "wheel_speed_deg_s", "wheel_accel_deg_s2",
-                "thermal_slew_k_s", "observer_latency_median_s", "response_timeout_s",
+                "observer_latency_median_s", "response_timeout_s",
                 "observer_base_threshold_k", "observer_frequency_scale_cyc_mrad",
                 "observer_transition_k", "display_contrast_scale_c", "sensor_nyquist_cyc_mrad", "crosshair_length_in"]
     nonnegative = ["settle_s", "home_s", "gate_open_s", "gate_close_s", "clear_s",
-                   "thermal_settle_s", "position_sigma_mm", "observer_latency_log_sigma",
+                   "position_sigma_mm", "observer_latency_log_sigma",
                    "display_noise_pct", "display_reference_opacity_pct"]
     for k in positive + nonnegative + ["background_temp_c", "blackbody_temp_c", "display_reference_temp_c"]:
         if isinstance(c[k], bool) or not isinstance(c[k], (int, float)) or not isfinite(c[k]):
@@ -182,8 +184,8 @@ class Simulator:
         motion = Motion(travel, c["wheel_speed_deg_s"], c["wheel_accel_deg_s2"])
         start, start_angle = self.clock, self.angle
         index_s = motion.duration + c["settle_s"]
-        # A serial model, intentionally explicit. No claim that this is the SBIR controller schedule.
-        thermal_s = (abs(delta_k-self.delta_k) / c["thermal_slew_k_s"] + c["thermal_settle_s"]) if present else 0.
+        # The blackbody is assumed stabilized at the requested setpoint before testing.
+        thermal_s = 0.
         fault = self.mechanical.random() < c["fault_probability"]
         presented = bool(present and not fault and plate["target_type"] != "Blank")
         open_s = c["gate_open_s"] if presented and c["gate_enabled"] else 0.

@@ -139,7 +139,11 @@ if page == "Rig control":
         st.subheader("Run controls")
         busy = ss.active is not None or bool(ss.queue)
         mode = st.radio("Operating mode", ["Single cycle", "Manual control", "Automatic randomized"], disabled=busy)
-        slot = st.selectbox("Target slot", list(range(1,13)), format_func=slot_name, disabled=busy)
+        if mode == "Automatic randomized":
+            slot = None
+            st.caption("Targets are chosen randomly from the installed four-bar plates.")
+        else:
+            slot = st.selectbox("Target slot", list(range(1,13)), format_func=slot_name, disabled=busy)
         temperature = st.number_input("Blackbody temperature (°C)", value=float(c["blackbody_temp_c"]), min_value=-273.14, step=.1, format="%.3f", disabled=busy,key="run_temperature")
         contrast=contrast_from_temperature(c,temperature)
         st.caption(f"Background {c['background_temp_c']:.3f} °C · ΔT {contrast:+.3f} K")

@@ -10,6 +10,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 POSITIONS = 12
 APERTURE_MM = 76.2
+RUNTIME_REVISION = 2
 
 
 def load_config():

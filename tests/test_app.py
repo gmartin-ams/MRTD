@@ -11,6 +11,38 @@ def boot():
     return at
 
 
+def test_deployment_refreshes_cached_thermal_model(monkeypatch):
+    import mrtd.model as model
+    def old_validate(config):
+        # Removed from hardware.toml when thermal waits were eliminated.
+        config["thermal_slew_k_s"]
+    monkeypatch.delattr(model, "RUNTIME_REVISION")
+    monkeypatch.setattr(model, "validate", old_validate)
+    at = boot()
+    assert model.RUNTIME_REVISION == 2
+    next(b for b in at.sidebar.button if b.label=="Home wheel").click().run()
+    next(b for b in at.sidebar.button if b.label=="Run presentation").click().run()
+    assert not at.exception
+    assert at.session_state['active']['record']['thermal_s'] == 0
+
+
+def test_deployment_upgrades_existing_simulator_without_losing_records(monkeypatch):
+    import mrtd.model as model
+    at = boot()
+    previous_class = at.session_state['sim'].__class__
+    records = at.session_state['live_records']
+    at.session_state['config']['thermal_slew_k_s'] = 1.0
+    at.session_state['sim'].c['thermal_settle_s'] = 0.5
+    monkeypatch.delattr(model, "RUNTIME_REVISION")
+    at.run()
+    assert not at.exception
+    assert at.session_state['sim'].__class__ is model.Simulator
+    assert at.session_state['sim'].__class__ is not previous_class
+    assert at.session_state['live_records'] is records
+    assert 'thermal_slew_k_s' not in at.session_state['config']
+    assert 'thermal_settle_s' not in at.session_state['sim'].c
+
+
 def test_all_workspaces_render():
     at=boot()
     for page in ["MRTD thresholds","Monte Carlo","ATLAS comparison","Hardware parameters","Rig control"]:
@@ -45,6 +77,20 @@ def test_home_and_live_cycle():
 
 def set_label(elements,label,value):
     next(e for e in elements if e.label==label).set_value(value)
+
+
+def test_threshold_noise_slider_records_selected_profile():
+    at=boot()
+    at.sidebar.radio[0].set_value("MRTD thresholds").run()
+    for strength in [0.0,5.0]:
+        set_label(at.slider,"Threshold image noise (%)",strength)
+        next(b for b in at.button if b.label=="Record threshold").click().run()
+        assert not at.exception
+        row=at.session_state['thresholds'][-1]
+        profile=at.session_state['threshold_profiles'][row['config_id']]
+        assert profile['display_noise_pct']==strength
+    assert at.session_state['thresholds'][0]['config_id']!=at.session_state['thresholds'][1]['config_id']
+    assert at.session_state['config']['display_noise_pct']==1.0
 
 
 def test_live_screen_hides_mechanism_and_preserves_stimulus_settings():
@@ -119,18 +165,3 @@ def test_manual_horizontal_setup_is_exported():
     assert not at.exception
     assert at.session_state['active']['record']['orientation']=='Horizontal'
     assert at.session_state['active']['config']['slots'][3]['orientation']=='Horizontal'
-
-
-def test_threshold_noise_slider_records_selected_profile():
-    at=boot()
-    at.sidebar.radio[0].set_value("MRTD thresholds").run()
-    for strength in [0.0,5.0]:
-        set_label(at.slider,"Threshold image noise (%)",strength)
-        next(b for b in at.button if b.label=="Record threshold").click().run()
-        assert not at.exception
-        row=at.session_state['thresholds'][-1]
-        profile=at.session_state['threshold_profiles'][row['config_id']]
-        assert profile['display_noise_pct']==strength
-    assert at.session_state['thresholds'][0]['config_id']!=at.session_state['thresholds'][1]['config_id']
-    assert at.session_state['config']['display_noise_pct']==1.0
-

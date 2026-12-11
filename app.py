@@ -5,12 +5,18 @@ from pathlib import Path
 from secrets import randbits
 from time import monotonic
 import json
+import importlib
 import numpy as np
 import pandas as pd
 import plotly.express as px
 import streamlit as st
 import streamlit.components.v1 as components
 
+# Streamlit reruns this script after deployment but can retain imported modules.
+# Refresh the previous thermal-ramp model before reading the new configuration.
+import mrtd.model as model_module
+if getattr(model_module, "RUNTIME_REVISION", None) != 2:
+    importlib.reload(model_module)
 from mrtd.model import Simulator, active_slots, batch, config_id, contrast_from_temperature, display_defaults, frequency, live_preparation_window, load_config, validate
 from mrtd.aperture import render_open_aperture
 from mrtd.analysis import THRESHOLD_COLUMNS, import_atlas, import_thresholds, pair_thresholds, sequence_stats, timing_summary
@@ -30,7 +36,7 @@ st.markdown('''<style>
 </style>''', unsafe_allow_html=True)
 ss = st.session_state
 if "config" not in ss or "target_type" not in ss.config["slots"][0]:
-    ss.config = load_config()
+    ss.config = display_defaults(load_config())
     ss.sim = Simulator(ss.config, 316)
     ss.live_records = []
     ss.events = []
@@ -43,6 +49,10 @@ if "config" not in ss or "target_type" not in ss.config["slots"][0]:
 c = ss.config
 c.setdefault("blackbody_temp_c",35.)
 display_defaults(c)
+# The model update only changes methods; preserve existing session records/state.
+if ss.sim.__class__ is not Simulator:
+    ss.sim.__class__ = Simulator
+    display_defaults(ss.sim.c)
 ss.sim.__dict__.setdefault("pending_live",None)
 ss.setdefault("threshold_profiles",{})
 ss.setdefault("auto_in_progress",False)

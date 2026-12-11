@@ -144,7 +144,10 @@ if page == "Rig control":
             st.caption("Targets are chosen randomly from the installed four-bar plates.")
         else:
             slot = st.selectbox("Target slot", list(range(1,13)), format_func=slot_name, disabled=busy)
-        temperature = st.number_input("Blackbody temperature (°C)", value=float(c["blackbody_temp_c"]), min_value=-273.14, step=.1, format="%.3f", disabled=busy,key="run_temperature")
+        setpoint = float(ss.get("run_temperature",c["blackbody_temp_c"]))
+        temperature_min = max(-273.14,min(float(c["background_temp_c"])-50.,setpoint))
+        temperature_max = max(float(c["background_temp_c"])+50.,setpoint)
+        temperature = st.slider("Blackbody temperature (°C)", min_value=temperature_min, max_value=temperature_max, value=setpoint, step=.1, format="%.1f", disabled=busy,key="run_temperature")
         contrast=contrast_from_temperature(c,temperature)
         st.caption(f"Background {c['background_temp_c']:.3f} °C · ΔT {contrast:+.3f} K")
         noise = st.slider("Thermal image noise (%)",0.,5.,float(c["display_noise_pct"]),step=.1,disabled=busy,key="run_noise")

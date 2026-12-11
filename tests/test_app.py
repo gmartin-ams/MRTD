@@ -98,7 +98,7 @@ def test_live_screen_hides_mechanism_and_preserves_stimulus_settings():
     set_label(at.sidebar.radio,"Operating mode","Automatic randomized")
     at.run()
     set_label(at.sidebar.selectbox,"Response mode","Live operator")
-    set_label(at.sidebar.number_input,"Blackbody temperature (°C)",20.2)
+    set_label(at.sidebar.slider,"Blackbody temperature (°C)",20.2)
     set_label(at.sidebar.slider,"Thermal image noise (%)",1.5)
     set_label(at.sidebar.number_input,"Presentations",2)
     next(b for b in at.sidebar.button if b.label=="Start sequence").click().run()
@@ -121,7 +121,7 @@ def test_live_screen_hides_mechanism_and_preserves_stimulus_settings():
 def test_synthetic_screen_retains_engineering_metrics():
     at=boot()
     set_label(at.sidebar.selectbox,"Response mode","Synthetic observer")
-    set_label(at.sidebar.number_input,"Blackbody temperature (°C)",20.2)
+    set_label(at.sidebar.slider,"Blackbody temperature (°C)",20.2)
     next(b for b in at.sidebar.button if b.label=="Home wheel").click().run()
     next(b for b in at.sidebar.button if b.label=="Run presentation").click().run()
     assert not at.exception
@@ -134,7 +134,7 @@ def test_live_answer_completion_and_operator_return():
     at=boot()
     set_label(at.sidebar.radio,"Operating mode","Automatic randomized");at.run()
     set_label(at.sidebar.selectbox,"Response mode","Live operator")
-    set_label(at.sidebar.number_input,"Blackbody temperature (°C)",20.2)
+    set_label(at.sidebar.slider,"Blackbody temperature (°C)",20.2)
     set_label(at.sidebar.number_input,"Presentations",1)
     next(b for b in at.sidebar.button if b.label=="Start sequence").click().run()
     active=at.session_state['active']
